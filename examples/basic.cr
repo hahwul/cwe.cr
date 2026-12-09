@@ -1,8 +1,6 @@
 require "../src/cwe"
 
-# =============================================================================
 # Basic lookups
-# =============================================================================
 # The catalog is embedded at compile time. The first `CWE.find` call lazily
 # parses the embedded JSON; subsequent calls share the same `Catalog`.
 

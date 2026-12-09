@@ -172,7 +172,7 @@ module CWE
     catalog.pillar_of(id)
   end
 
-  # ---- Categories ----
+  # Categories
 
   def self.category(id : Int) : Category?
     catalog.category(id)
@@ -194,7 +194,7 @@ module CWE
     catalog.all_categories
   end
 
-  # ---- Views ----
+  # Views
 
   def self.view(id : Int) : View?
     catalog.view(id)
@@ -249,7 +249,7 @@ module CWE
     catalog.catalog_version
   end
 
-  # ---- External references ----
+  # External references
 
   # All catalog-level citations (the `<External_References>` block in the
   # MITRE XML).

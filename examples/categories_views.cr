@@ -1,8 +1,6 @@
 require "../src/cwe"
 
-# =============================================================================
 # Categories and Views
-# =============================================================================
 # CWE has three kinds of entries: Weaknesses (the well-known ones, e.g.
 # CWE-79), Categories (informal groupings, e.g. CWE-227 "7PK - API Abuse"),
 # and Views (catalog slices for stakeholders, e.g. CWE-1000 "Research

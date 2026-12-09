@@ -1,8 +1,6 @@
 require "../src/cwe"
 
-# =============================================================================
 # Walking the CWE hierarchy
-# =============================================================================
 # Each entry carries `ChildOf` / `ParentOf` / `PeerOf` / `CanPrecede` /
 # `CanFollow` edges. The catalog can resolve those to other Weakness objects
 # and compute transitive closures.

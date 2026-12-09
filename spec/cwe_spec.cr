@@ -248,7 +248,6 @@ describe CWE do
     end
 
     it "omits empty arrays" do
-      # Pick any entry; the assertion is that empty arrays aren't serialised.
       w = CWE.all.first
       serialised = JSON.parse(w.to_json).as_h
       serialised.values.all? do |v|
@@ -305,9 +304,7 @@ describe CWE do
     end
   end
 
-  # ---------------------------------------------------------------------------
   # Regressions discovered during audit
-  # ---------------------------------------------------------------------------
 
   describe "Data integrity (audit regressions)" do
     it "populates CAPEC IDs for entries that have them" do
@@ -605,9 +602,7 @@ describe CWE do
     end
   end
 
-  # ---------------------------------------------------------------------------
   # Categories & Views (sourced from the XML supplement)
-  # ---------------------------------------------------------------------------
 
   describe "Categories" do
     it "loads MITRE Categories alongside Weaknesses" do
@@ -681,10 +676,8 @@ describe CWE do
     end
   end
 
-  # ---------------------------------------------------------------------------
   # CWE 4.x XML-only fields: Demonstrative_Examples, References,
   # Mapping_Notes, Content_History, Structure, Audience
-  # ---------------------------------------------------------------------------
 
   describe "Structure attribute" do
     it "parses Weakness#structure on standard entries" do
@@ -927,14 +920,12 @@ describe CWE do
     end
   end
 
-  # ---------------------------------------------------------------------------
   # Malformed-input hardening (stability regressions)
   #
   # Every malformed Catalog.from_json document below used to surface a bare
   # KeyError or TypeCastError. Required fields must now raise a wrapped
   # CWE::Error; optional/repeated fields must parse gracefully (skipping the
   # offending element) instead of crashing.
-  # ---------------------------------------------------------------------------
   describe "Catalog.from_json malformed-input hardening" do
     it "raises CWE::Error when 'weaknesses' is not an array" do
       doc = {
