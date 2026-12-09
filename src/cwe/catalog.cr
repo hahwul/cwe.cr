@@ -160,7 +160,7 @@ module CWE
         catalog_name: s(doc, "catalog_name"), catalog_date: s(doc, "catalog_date"))
     end
 
-    # ---------- Defensive JSON access ----------
+    # Defensive JSON access
     #
     # `from_json` is public API, so it has to cope with any document a caller
     # hands it — not just the one `data/build_data.cr` produces. The helpers
@@ -627,7 +627,7 @@ module CWE
       )
     end
 
-    # ---------- Lookup ----------
+    # Lookup
 
     # Narrow an arbitrary `Int` to the `Int32` the catalog is keyed by.
     # Ids outside the `Int32` range (an `Int64` parsed from user input, say)
@@ -716,7 +716,7 @@ module CWE
       end
     end
 
-    # ---------- Categories ----------
+    # Categories
 
     # Number of categories in the catalog (MITRE's `<Grouping>`s since CWE 5.0).
     def category_count : Int32
@@ -749,7 +749,7 @@ module CWE
       @categories_by_id[i]? || raise NotFoundError.new("#{id} is not a Category in this catalog")
     end
 
-    # ---------- Views ----------
+    # Views
 
     def view_count : Int32
       @sorted_views.size
@@ -781,7 +781,7 @@ module CWE
       @views_by_id[i]? || raise NotFoundError.new("#{id} is not a View in this catalog")
     end
 
-    # ---------- External references ----------
+    # External references
 
     # MITRE cites everything as `REF-<n>`, but the published XML carries at
     # least one typo: a citation whose `Reference_ID` is bare `"1300"`, with
@@ -836,7 +836,7 @@ module CWE
       @sorted_external_refs.size
     end
 
-    # ---------- Unified entry lookup ----------
+    # Unified entry lookup
 
     # Look up any entry by id — returns a `Weakness`, `Category`, or `View`
     # (in that order of preference). Useful when you don't know up front
@@ -905,7 +905,7 @@ module CWE
       ids.uniq!
     end
 
-    # ---------- Filters ----------
+    # Filters
 
     def with_abstraction(level : Abstraction) : Array(Weakness)
       @sorted.select { |w| w.abstraction == level }
@@ -915,7 +915,7 @@ module CWE
       @sorted.select { |w| w.status == status }
     end
 
-    # ---------- Relationships ----------
+    # Relationships
 
     # Direct parents of `id` per `ChildOf` and inverse `ParentOf` edges. When
     # `view_id` is given, only edges declared in that CWE view are returned
@@ -1082,7 +1082,7 @@ module CWE
       pillar_of(i)
     end
 
-    # ---------- Search ----------
+    # Search
 
     # Case-insensitive substring search over name + description + extended
     # description + technical nuance + alternate terms. Returns matches in id
