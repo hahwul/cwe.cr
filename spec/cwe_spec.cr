@@ -1138,3 +1138,11 @@ describe CWE do
     end
   end
 end
+
+describe "CWE IDs with invalid encoding" do
+  it "reports invalid bytes through the documented parse APIs" do
+    id = "CWE-" + String.new(Bytes[0xff])
+    CWE.parse_id?(id).should be_nil
+    expect_raises(CWE::ParseError) { CWE.parse_id(id) }
+  end
+end
