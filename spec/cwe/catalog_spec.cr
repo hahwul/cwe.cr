@@ -344,3 +344,9 @@ describe CWE::Catalog do
     end
   end
 end
+
+describe "malformed external reference IDs" do
+  it "treats an invalid UTF-8 lookup as a miss" do
+    CWE.external_reference(String.new(Bytes[0xff])).should be_nil
+  end
+end

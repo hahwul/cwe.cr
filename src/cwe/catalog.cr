@@ -790,6 +790,8 @@ module CWE
     # it, and gives the registry a stable numeric order.
     private def canonical_ref_id(id : String) : String
       s = id.strip
+      return s unless s.valid_encoding?
+
       if md = /\A(?:[Rr][Ee][Ff][-_: ]?)?(\d+)\z/.match(s)
         "REF-#{md[1]}"
       else
@@ -800,7 +802,8 @@ module CWE
     # Sorts `REF-2` before `REF-10` (plain string order does the reverse) and
     # parks anything that isn't a numbered citation at the end.
     private def ref_sort_key(id : String) : {Int32, String}
-      if (md = /\AREF-(\d+)\z/.match(canonical_ref_id(id))) && (n = md[1].to_i?)
+      canonical = canonical_ref_id(id)
+      if canonical.valid_encoding? && (md = /\AREF-(\d+)\z/.match(canonical)) && (n = md[1].to_i?)
         {n, id}
       else
         {Int32::MAX, id}
