@@ -34,7 +34,7 @@ module CWE
 
   def self.parse_id?(input : String) : Int32?
     s = input.strip
-    return if s.empty?
+    return unless s.ascii_only?
 
     if md = ID_PATTERN.match(s)
       md[1].to_i?
