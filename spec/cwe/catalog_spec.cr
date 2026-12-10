@@ -350,3 +350,12 @@ describe "malformed external reference IDs" do
     CWE.external_reference(String.new(Bytes[0xff])).should be_nil
   end
 end
+
+describe "CWE catalog stream encoding" do
+  it "wraps invalid UTF-8 while reading a JSON stream" do
+    payload = %({"catalog_version":"#{String.new(Bytes[0xff])}"})
+    expect_raises(CWE::Error, /malformed CWE document/) do
+      CWE::Catalog.from_json(IO::Memory.new(payload))
+    end
+  end
+end

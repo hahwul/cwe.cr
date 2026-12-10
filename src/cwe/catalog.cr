@@ -139,7 +139,7 @@ module CWE
     def self.from_json(input : String | IO) : Catalog
       doc = begin
         ::JSON.parse(input)
-      rescue ex : ::JSON::ParseException
+      rescue ex : ::JSON::ParseException | InvalidByteSequenceError
         raise CWE::Error.new("malformed CWE document: #{ex.message}", cause: ex)
       end
       unless doc.as_h?
