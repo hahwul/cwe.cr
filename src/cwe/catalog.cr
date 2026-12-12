@@ -137,6 +137,11 @@ module CWE
     # the parse error escape — every other failure mode here is already a
     # `CWE::Error`, and callers should only need to rescue the one type.
     def self.from_json(input : String | IO) : Catalog
+      # The IO lexer decodes bytes as it reads. The String lexer can pass
+      # invalid bytes through, including in keys or fields we never index.
+      if input.is_a?(String) && !input.valid_encoding?
+        raise CWE::Error.new("malformed CWE document: invalid UTF-8")
+      end
       doc = begin
         ::JSON.parse(input)
       rescue ex : ::JSON::ParseException | InvalidByteSequenceError

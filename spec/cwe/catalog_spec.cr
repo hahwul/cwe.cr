@@ -352,6 +352,14 @@ describe "malformed external reference IDs" do
 end
 
 describe "CWE catalog stream encoding" do
+  it "rejects invalid UTF-8 in string input even outside the indexed fields" do
+    payload = %({"weaknesses":[],"extra":"\xff"})
+    expect_raises(CWE::Error, /malformed CWE document.*UTF-8/) do
+      CWE::Catalog.from_json(payload)
+    end
+    CWE::Catalog.from_json(%({"weaknesses":[],"catalog_name":"테스트"})).catalog_name.should eq("테스트")
+  end
+
   it "wraps invalid UTF-8 while reading a JSON stream" do
     payload = %({"catalog_version":"#{String.new(Bytes[0xff])}"})
     expect_raises(CWE::Error, /malformed CWE document/) do
