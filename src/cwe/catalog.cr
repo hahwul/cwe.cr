@@ -976,25 +976,32 @@ module CWE
       children_of(i, view_id)
     end
 
+    # Use the result itself as a FIFO. Each level ends at the size before
+    # expansion, and shared neighbors enter the queue only once.
+    private def breadth_first(id : Int, max_depth : Int, &) : Array(Weakness)
+      result = [] of Weakness
+      return result if max_depth <= 0
+
+      seen = Set(Int32).new
+      (yield id).each { |w| result << w if seen.add?(w.id) }
+      cursor = 0
+      depth = 1
+      while cursor < result.size && depth < max_depth
+        limit = result.size
+        while cursor < limit
+          (yield result[cursor].id).each { |w| result << w if seen.add?(w.id) }
+          cursor += 1
+        end
+        depth += 1
+      end
+      result
+    end
+
     # All ancestors (transitive closure of `ChildOf`), nearest first.
     # `max_depth` guards against pathological catalogs; the real CWE has
     # chains of length 3-4. `view_id` filters edges to a single CWE view.
     def ancestors_of(id : Int, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
-      seen = Set(Int32).new
-      result = [] of Weakness
-      frontier = parents_of(id, view_id)
-      depth = 0
-      while !frontier.empty? && depth < max_depth
-        frontier.each do |w|
-          next if seen.includes?(w.id)
-          seen << w.id
-          result << w
-        end
-        frontier = frontier.flat_map { |w| parents_of(w.id, view_id) }
-          .reject { |w| seen.includes?(w.id) }.uniq!
-        depth += 1
-      end
-      result
+      breadth_first(id, max_depth) { |current| parents_of(current, view_id) }
     end
 
     def ancestors_of(id : String, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
@@ -1004,21 +1011,7 @@ module CWE
 
     # All descendants (transitive closure of children), nearest first.
     def descendants_of(id : Int, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
-      seen = Set(Int32).new
-      result = [] of Weakness
-      frontier = children_of(id, view_id)
-      depth = 0
-      while !frontier.empty? && depth < max_depth
-        frontier.each do |w|
-          next if seen.includes?(w.id)
-          seen << w.id
-          result << w
-        end
-        frontier = frontier.flat_map { |w| children_of(w.id, view_id) }
-          .reject { |w| seen.includes?(w.id) }.uniq!
-        depth += 1
-      end
-      result
+      breadth_first(id, max_depth) { |current| children_of(current, view_id) }
     end
 
     def descendants_of(id : String, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)

@@ -16,6 +16,20 @@ private def child_of(id, view = 1000, ordinal = nil)
 end
 
 describe CWE::Catalog do
+  it "visits shared neighbors once in breadth-first order within the depth and view" do
+    cat = CWE::Catalog.from_json(catalog_doc([
+      {"id" => 1, "name" => "Leaf", "related_weaknesses" => [child_of(2), child_of(3, 700)]},
+      {"id" => 2, "name" => "A", "related_weaknesses" => [child_of(4)]},
+      {"id" => 3, "name" => "B", "related_weaknesses" => [child_of(4)]},
+      {"id" => 4, "name" => "Root"},
+    ]))
+    cat.ancestors_of(1).map(&.id).should eq([2, 3, 4])
+    cat.ancestors_of(1, view_id: 1000).map(&.id).should eq([2, 4])
+    cat.descendants_of(4).map(&.id).should eq([2, 3, 1])
+    cat.descendants_of(4, max_depth: 1).map(&.id).should eq([2, 3])
+    cat.descendants_of(4, max_depth: 0).should be_empty
+  end
+
   describe "#pillar_of" do
     it "revisits a node when a shorter route leaves enough depth to reach a Pillar" do
       entries = (1..34).map do |id|
