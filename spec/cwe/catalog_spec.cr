@@ -31,6 +31,16 @@ describe CWE::Catalog do
   end
 
   describe "#pillar_of" do
+    it "prefers Research over other primary edges and keeps declaration order on ties" do
+      cat = CWE::Catalog.from_json(catalog_doc([
+        {"id" => 1, "name" => "Leaf", "related_weaknesses" => [child_of(2, 700, "Primary"), child_of(4), child_of(3)]},
+        {"id" => 2, "name" => "Other", "abstraction" => "Pillar"},
+        {"id" => 3, "name" => "Second", "abstraction" => "Pillar"},
+        {"id" => 4, "name" => "First", "abstraction" => "Pillar"},
+      ]))
+      cat.pillar_of(1).try(&.id).should eq(4)
+    end
+
     it "revisits a node when a shorter route leaves enough depth to reach a Pillar" do
       entries = (1..34).map do |id|
         relations = [] of CWE::Related

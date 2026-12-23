@@ -1040,14 +1040,14 @@ module CWE
         ancestors_of(id).reject! { |a| a.id == w.id }.last?
     end
 
-    # Depth-first search for the nearest `Pillar` along `ranked_parent_relations`
+    # Depth-first search for the nearest `Pillar` in parent priority
     # order. Revisit a node only when a shorter path gives it more depth
     # to explore. `max_depth` mirrors the guard on
     # `ancestors_of`; the real CWE hierarchy is 3-5 levels deep.
     private def pillar_from(w : Weakness, seen : Hash(Int32, Int32), depth : Int32,
                             max_depth : Int32 = 32) : Weakness?
       return if depth > max_depth
-      ranked_parent_relations(w).each do |r|
+      each_ranked_parent(w) do |r|
         parent = find(r.cwe_id)
         next unless parent
         next if (previous_depth = seen[parent.id]?) && previous_depth <= depth
@@ -1062,12 +1062,18 @@ module CWE
 
     # `ChildOf` edges of `w`, most authoritative first. Ties keep the order the
     # catalog declared them in, so the walk is deterministic.
-    private def ranked_parent_relations(w : Weakness) : Array(Related)
-      research, other = parent_relations_for(w).partition { |r| r.view_id == RESEARCH_VIEW_ID }
-      ordered = research.select(&.primary?)
-      ordered.concat(research.reject(&.primary?))
-      ordered.concat(other.select(&.primary?))
-      ordered.concat(other.reject(&.primary?))
+    private def each_ranked_parent(w : Weakness, & : Related ->) : Nil
+      relations = parent_relations_for(w)
+      # Visit priority groups lazily so a successful branch can stop the
+      # walk without building partitions or a combined ranking array.
+      {true, false}.each do |research|
+        {true, false}.each do |primary|
+          relations.each do |relation|
+            next unless (relation.view_id == RESEARCH_VIEW_ID) == research
+            yield relation if relation.primary? == primary
+          end
+        end
+      end
     end
 
     private def parent_relations_for(w : Weakness) : Array(Related)
