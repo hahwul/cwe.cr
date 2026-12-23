@@ -960,8 +960,7 @@ module CWE
     # document can.)
     def children_of(id : Int, view_id : Int? = nil) : Array(Weakness)
       target = narrow_id(id) || return [] of Weakness
-      return [] of Weakness unless @by_id.has_key?(target)
-      kids = @children_index[target]? || return [] of Weakness
+      kids = child_bucket(target) || return [] of Weakness
       if v = view_id
         vid = narrow_id(v) || return [] of Weakness
         return kids.select do |w|
@@ -969,6 +968,11 @@ module CWE
         end
       end
       kids.dup
+    end
+
+    # Only internal readers can borrow a bucket. A dangling parent is a miss.
+    private def child_bucket(target : Int32) : Array(Weakness)?
+      @children_index[target]? if @by_id.has_key?(target)
     end
 
     def children_of(id : String, view_id : Int? = nil) : Array(Weakness)
@@ -983,13 +987,13 @@ module CWE
       return result if max_depth <= 0
 
       seen = Set(Int32).new
-      (yield id).each { |w| result << w if seen.add?(w.id) }
+      (yield id).try &.each { |w| result << w if seen.add?(w.id) }
       cursor = 0
       depth = 1
       while cursor < result.size && depth < max_depth
         limit = result.size
         while cursor < limit
-          (yield result[cursor].id).each { |w| result << w if seen.add?(w.id) }
+          (yield result[cursor].id).try &.each { |w| result << w if seen.add?(w.id) }
           cursor += 1
         end
         depth += 1
@@ -1011,7 +1015,12 @@ module CWE
 
     # All descendants (transitive closure of children), nearest first.
     def descendants_of(id : Int, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
-      breadth_first(id, max_depth) { |current| children_of(current, view_id) }
+      if view_id
+        breadth_first(id, max_depth) { |current| children_of(current, view_id) }
+      else
+        target = narrow_id(id) || return [] of Weakness
+        breadth_first(target, max_depth) { |current| child_bucket(current) }
+      end
     end
 
     def descendants_of(id : String, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
