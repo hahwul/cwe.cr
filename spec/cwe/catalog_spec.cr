@@ -28,6 +28,11 @@ describe CWE::Catalog do
     cat.descendants_of(4).map(&.id).should eq([2, 3, 1])
     cat.descendants_of(4, max_depth: 1).map(&.id).should eq([2, 3])
     cat.descendants_of(4, max_depth: 0).should be_empty
+    cat.descendants_of(4).clear
+    cat.children_of(4).clear
+    cat.descendants_of(4).map(&.id).should eq([2, 3, 1])
+    cat.descendants_of(4, view_id: 700).should be_empty
+    cat.descendants_of(UInt64::MAX).should be_empty
   end
 
   describe "#pillar_of" do
