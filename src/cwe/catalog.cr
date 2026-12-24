@@ -135,7 +135,22 @@ module CWE
     # message and the `JSON::ParseException` as its cause) rather than letting
     # the parse error escape — every other failure mode here is already a
     # `CWE::Error`, and callers should only need to rescue the one type.
-    def self.from_json(input : String | IO) : Catalog
+    # Pass max_bytes to bound the raw document before JSON decoding.
+    # A limited IO is read up to one byte past the cap and stays open.
+    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
+      if max_bytes
+        raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+        if input.is_a?(IO)
+          raw = IO::Sized.new(input, max_bytes).gets_to_end
+          if raw.bytesize == max_bytes && input.read_byte
+            raise CWE::Error.new("CWE document exceeds #{max_bytes} bytes")
+          end
+          input = raw
+        elsif input.bytesize > max_bytes
+          raise CWE::Error.new("CWE document exceeds #{max_bytes} bytes")
+        end
+      end
+
       # The IO lexer decodes bytes as it reads. The String lexer can pass
       # invalid bytes through, including in keys or fields we never index.
       if input.is_a?(String) && !input.valid_encoding?
