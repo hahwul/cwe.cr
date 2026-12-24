@@ -106,18 +106,17 @@ module CWE
 
       @inverse_parents = Hash(Int32, Array(Related)).new { |h, k| h[k] = [] of Related }
       @sorted.each do |parent|
-        parent.child_relations.each do |r|
+        parent.each_related_with("ParentOf") do |r|
           @inverse_parents[r.cwe_id] << Related.new("ChildOf", parent.id, r.view_id, r.ordinal)
         end
       end
 
       @children_index = Hash(Int32, Array(Weakness)).new { |h, k| h[k] = [] of Weakness }
       @sorted.each do |w|
-        seen_parents = Set(Int32).new
-        parent_relations_for(w).each do |r|
-          next if seen_parents.includes?(r.cwe_id)
-          seen_parents << r.cwe_id
-          @children_index[r.cwe_id] << w
+        each_parent_relation(w) do |r|
+          # All edges for this child are visited together, even across views.
+          bucket = @children_index[r.cwe_id]
+          bucket << w unless bucket.last?.try(&.id) == w.id
         end
       end
     end
@@ -1083,6 +1082,11 @@ module CWE
           end
         end
       end
+    end
+
+    private def each_parent_relation(w : Weakness, & : Related ->) : Nil
+      w.each_related_with("ChildOf") { |r| yield r }
+      @inverse_parents[w.id]?.try &.each { |r| yield r }
     end
 
     private def parent_relations_for(w : Weakness) : Array(Related)
