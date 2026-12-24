@@ -137,7 +137,10 @@ module CWE
     # `CWE::Error`, and callers should only need to rescue the one type.
     # Pass max_bytes to bound the raw document before JSON decoding.
     # A limited IO is read up to one byte past the cap and stays open.
-    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
+    # max_entries bounds the combined top-level record count after JSON
+    # decoding and before building typed records and indexes.
+    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil, max_entries : Int32? = nil) : Catalog
+      raise ArgumentError.new("max_entries must be non-negative") if max_entries && max_entries < 0
       if max_bytes
         raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
         if input.is_a?(IO)
@@ -171,10 +174,17 @@ module CWE
       unless field(doc, "weaknesses")
         raise CWE::Error.new("malformed CWE document: missing required \"weaknesses\" key")
       end
-      ws = entry_array(doc, "weaknesses").map { |w| weakness_from_json(w) }
-      cats = entry_array(doc, "categories").map { |c| category_from_json(c) }
-      vws = entry_array(doc, "views").map { |v| view_from_json(v) }
-      ers = entry_array(doc, "external_references").map { |r| external_reference_from_json(r) }
+      weaknesses = entry_array(doc, "weaknesses")
+      categories = entry_array(doc, "categories")
+      views = entry_array(doc, "views")
+      external_references = entry_array(doc, "external_references")
+      if max_entries && weaknesses.size.to_i64 + categories.size + views.size + external_references.size > max_entries
+        raise CWE::Error.new("CWE catalog exceeds #{max_entries} entries")
+      end
+      ws = weaknesses.map { |w| weakness_from_json(w) }
+      cats = categories.map { |c| category_from_json(c) }
+      vws = views.map { |v| view_from_json(v) }
+      ers = external_references.map { |r| external_reference_from_json(r) }
       new(version, generated, ws, cats, vws, ers,
         catalog_name: s(doc, "catalog_name"), catalog_date: s(doc, "catalog_date"))
     end

@@ -1165,3 +1165,15 @@ describe "CWE catalog byte budget" do
     io.pos.should eq(0)
   end
 end
+
+describe "CWE entry limits" do
+  it "shares the budget across top-level collections and checks it before mapping" do
+    raw = %({"weaknesses":[],"categories":[{"id":1}]})
+    CWE::Catalog.from_json(raw, max_entries: 1).category_count.should eq(1)
+    mixed = %({"weaknesses":[null],"categories":[{}],"views":[{}],"external_references":[{}]})
+    expect_raises(CWE::Error, /exceeds/) { CWE::Catalog.from_json(mixed, max_entries: 3) }
+    io = IO::Memory.new(raw)
+    expect_raises(ArgumentError) { CWE::Catalog.from_json(io, max_entries: -1) }
+    io.pos.should eq(0)
+  end
+end
