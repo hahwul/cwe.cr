@@ -118,6 +118,11 @@ module CWE
       @related_weaknesses.select { |r| r.nature == nature }
     end
 
+    # Visits matching edges in catalog order without copying the relation list.
+    def each_related_with(nature : String, & : Related ->) : Nil
+      @related_weaknesses.each { |r| yield r if r.nature == nature }
+    end
+
     # Edges of the form `ChildOf` — i.e. the catalog parents of this entry.
     def parent_relations : Array(Related)
       related_with("ChildOf")

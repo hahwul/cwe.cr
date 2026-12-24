@@ -106,18 +106,17 @@ module CWE
 
       @inverse_parents = Hash(Int32, Array(Related)).new { |h, k| h[k] = [] of Related }
       @sorted.each do |parent|
-        parent.child_relations.each do |r|
+        parent.each_related_with("ParentOf") do |r|
           @inverse_parents[r.cwe_id] << Related.new("ChildOf", parent.id, r.view_id, r.ordinal)
         end
       end
 
       @children_index = Hash(Int32, Array(Weakness)).new { |h, k| h[k] = [] of Weakness }
       @sorted.each do |w|
-        seen_parents = Set(Int32).new
-        parent_relations_for(w).each do |r|
-          next if seen_parents.includes?(r.cwe_id)
-          seen_parents << r.cwe_id
-          @children_index[r.cwe_id] << w
+        each_parent_relation(w) do |r|
+          # All edges for this child are visited together, even across views.
+          bucket = @children_index[r.cwe_id]
+          bucket << w unless bucket.last?.try(&.id) == w.id
         end
       end
     end
@@ -931,12 +930,17 @@ module CWE
     # views — view 1000 vs 1003 most commonly).
     def parents_of(id : Int, view_id : Int? = nil) : Array(Weakness)
       w = find(id) || return [] of Weakness
-      rels = parent_relations_for(w)
-      if v = view_id
-        vid = narrow_id(v) || return [] of Weakness
-        rels = rels.select { |r| r.view_id == vid }
+      parents = [] of Weakness
+      vid = narrow_id(view_id) if view_id
+      return parents if view_id && !vid
+
+      each_parent_relation(w) do |r|
+        next if vid && r.view_id != vid
+        if parent = find(r.cwe_id)
+          parents << parent
+        end
       end
-      rels.compact_map { |r| find(r.cwe_id) }.uniq!
+      parents.uniq!(&.id)
     end
 
     # String-id forms of the traversal API, so callers holding a `"CWE-79"`
@@ -964,10 +968,15 @@ module CWE
       if v = view_id
         vid = narrow_id(v) || return [] of Weakness
         return kids.select do |w|
-          parent_relations_for(w).any? { |r| r.cwe_id == target && r.view_id == vid }
+          parent_in_view?(w, target, vid)
         end
       end
       kids.dup
+    end
+
+    private def parent_in_view?(w : Weakness, target : Int32, vid : Int32) : Bool
+      each_parent_relation(w) { |r| return true if r.cwe_id == target && r.view_id == vid }
+      false
     end
 
     # Only internal readers can borrow a bucket. A dangling parent is a miss.
@@ -1083,6 +1092,11 @@ module CWE
           end
         end
       end
+    end
+
+    private def each_parent_relation(w : Weakness, & : Related ->) : Nil
+      w.each_related_with("ChildOf") { |r| yield r }
+      @inverse_parents[w.id]?.try &.each { |r| yield r }
     end
 
     private def parent_relations_for(w : Weakness) : Array(Related)
