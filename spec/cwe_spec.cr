@@ -1146,3 +1146,22 @@ describe "CWE IDs with invalid encoding" do
     expect_raises(CWE::ParseError) { CWE.parse_id(id) }
   end
 end
+
+describe "CWE catalog byte budget" do
+  it "counts raw UTF-8 bytes and leaves the caller's IO open" do
+    doc = %({"catalog_name":"목록","weaknesses":[]})
+    CWE::Catalog.from_json(doc, max_bytes: doc.bytesize).size.should eq(0)
+    CWE::Catalog.from_json(IO::Memory.new(doc), max_bytes: doc.bytesize).size.should eq(0)
+    expect_raises(CWE::Error, /exceeds/) { CWE::Catalog.from_json(doc, max_bytes: doc.size) }
+    io = IO::Memory.new(doc + "  ")
+    expect_raises(CWE::Error, /exceeds/) { CWE::Catalog.from_json(io, max_bytes: doc.bytesize) }
+    io.pos.should eq(doc.bytesize + 1)
+    io.closed?.should be_false
+  end
+
+  it "rejects an invalid limit before reading" do
+    io = IO::Memory.new("{}")
+    expect_raises(ArgumentError) { CWE::Catalog.from_json(io, max_bytes: -1) }
+    io.pos.should eq(0)
+  end
+end
