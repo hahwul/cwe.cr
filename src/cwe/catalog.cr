@@ -930,12 +930,17 @@ module CWE
     # views — view 1000 vs 1003 most commonly).
     def parents_of(id : Int, view_id : Int? = nil) : Array(Weakness)
       w = find(id) || return [] of Weakness
-      rels = parent_relations_for(w)
-      if v = view_id
-        vid = narrow_id(v) || return [] of Weakness
-        rels = rels.select { |r| r.view_id == vid }
+      parents = [] of Weakness
+      vid = narrow_id(view_id) if view_id
+      return parents if view_id && !vid
+
+      each_parent_relation(w) do |r|
+        next if vid && r.view_id != vid
+        if parent = find(r.cwe_id)
+          parents << parent
+        end
       end
-      rels.compact_map { |r| find(r.cwe_id) }.uniq!
+      parents.uniq!(&.id)
     end
 
     # String-id forms of the traversal API, so callers holding a `"CWE-79"`
@@ -963,10 +968,15 @@ module CWE
       if v = view_id
         vid = narrow_id(v) || return [] of Weakness
         return kids.select do |w|
-          parent_relations_for(w).any? { |r| r.cwe_id == target && r.view_id == vid }
+          parent_in_view?(w, target, vid)
         end
       end
       kids.dup
+    end
+
+    private def parent_in_view?(w : Weakness, target : Int32, vid : Int32) : Bool
+      each_parent_relation(w) { |r| return true if r.cwe_id == target && r.view_id == vid }
+      false
     end
 
     # Only internal readers can borrow a bucket. A dangling parent is a miss.
