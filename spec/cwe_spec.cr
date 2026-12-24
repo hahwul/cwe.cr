@@ -1177,3 +1177,15 @@ describe "CWE entry limits" do
     io.pos.should eq(0)
   end
 end
+
+describe "Strict catalog indexing" do
+  it "can reject duplicate IDs in each index without changing the default" do
+    { %({"weaknesses":[{"id":1},{"id":1}]}),
+     %({"weaknesses":[],"categories":[{"id":2},{"id":2}]}),
+     %({"weaknesses":[],"views":[{"id":3},{"id":3}]}),
+     %({"weaknesses":[],"external_references":[{"reference_id":"R1"},{"reference_id":" R1 "}]}) }.each do |raw|
+      CWE::Catalog.from_json(raw)
+      expect_raises(CWE::Error, /duplicate/) { CWE::Catalog.from_json(raw, reject_duplicates: true) }
+    end
+  end
+end

@@ -73,26 +73,50 @@ module CWE
                    categories : Array(Category) = [] of Category,
                    views : Array(View) = [] of View,
                    external_references : Array(ExternalReference) = [] of ExternalReference,
-                   @catalog_name = nil, @catalog_date = nil)
+                   @catalog_name = nil, @catalog_date = nil, *, reject_duplicates : Bool = false)
       # Each sorted list is derived from its id map rather than from the
       # input array, so a document that repeats an id cannot leave the two
       # disagreeing: `size`/`all`/`each` and `find` always see the same set,
       # and the children index below is built only from reachable entries.
-      # On a duplicate the last occurrence wins.
+      # On a duplicate the last occurrence wins unless rejection was requested.
       @by_id = {} of Int32 => Weakness
-      weaknesses.each { |w| @by_id[w.id] = w }
+      weaknesses.each do |w|
+        id = w.id
+        if reject_duplicates && @by_id.has_key?(id)
+          raise CWE::Error.new("duplicate weakness ID #{id.inspect}")
+        end
+        @by_id[id] = w
+      end
       @sorted = @by_id.values.sort!
 
       @categories_by_id = {} of Int32 => Category
-      categories.each { |c| @categories_by_id[c.id] = c }
+      categories.each do |c|
+        id = c.id
+        if reject_duplicates && @categories_by_id.has_key?(id)
+          raise CWE::Error.new("duplicate category ID #{id.inspect}")
+        end
+        @categories_by_id[id] = c
+      end
       @sorted_categories = @categories_by_id.values.sort!
 
       @views_by_id = {} of Int32 => View
-      views.each { |v| @views_by_id[v.id] = v }
+      views.each do |v|
+        id = v.id
+        if reject_duplicates && @views_by_id.has_key?(id)
+          raise CWE::Error.new("duplicate view ID #{id.inspect}")
+        end
+        @views_by_id[id] = v
+      end
       @sorted_views = @views_by_id.values.sort!
 
       @external_refs_by_id = {} of String => ExternalReference
-      external_references.each { |r| @external_refs_by_id[r.reference_id.strip] = r }
+      external_references.each do |r|
+        id = r.reference_id.strip
+        if reject_duplicates && @external_refs_by_id.has_key?(id)
+          raise CWE::Error.new("duplicate external reference ID #{id.inspect}")
+        end
+        @external_refs_by_id[id] = r
+      end
       @external_ref_aliases = {} of String => ExternalReference?
       @external_refs_by_id.each do |id, ref|
         alias_id = canonical_ref_id(id)
@@ -139,7 +163,9 @@ module CWE
     # A limited IO is read up to one byte past the cap and stays open.
     # max_entries bounds the combined top-level record count after JSON
     # decoding and before building typed records and indexes.
-    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil, max_entries : Int32? = nil) : Catalog
+    # Set reject_duplicates to reject repeated IDs within each collection
+    # instead of replacing earlier entries. Reference IDs are trimmed first.
+    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil, max_entries : Int32? = nil, reject_duplicates : Bool = false) : Catalog
       raise ArgumentError.new("max_entries must be non-negative") if max_entries && max_entries < 0
       if max_bytes
         raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
@@ -186,7 +212,7 @@ module CWE
       vws = views.map { |v| view_from_json(v) }
       ers = external_references.map { |r| external_reference_from_json(r) }
       new(version, generated, ws, cats, vws, ers,
-        catalog_name: s(doc, "catalog_name"), catalog_date: s(doc, "catalog_date"))
+        catalog_name: s(doc, "catalog_name"), catalog_date: s(doc, "catalog_date"), reject_duplicates: reject_duplicates)
     end
 
     # Defensive JSON access
