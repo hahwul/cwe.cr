@@ -1,5 +1,5 @@
 name: cwe
-version: 0.1.0
+version: 0.2.0
 description: |
   A Crystal implementation of the MITRE CWE (Common Weakness Enumeration).
   The full CWE Research view (view 1000) is embedded at compile time —
