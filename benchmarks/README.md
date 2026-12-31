@@ -19,3 +19,9 @@ and dependencies, run on an idle machine and repeat noisy cases. Checksums flag
 changes in the measured result and supplement the full spec suite.
 
 Scale counts nodes. Fixtures cover chains, binary trees, duplicate views, shared ancestors and inverse edges. Checksums cover traversal order, first-level fanout or sums over the graph.
+
+Text search cases use synthetic catalogs with matches in one field at a time. Scale counts entries. Checksums include the complete ordered list of matching IDs.
+
+Use `--fixed` to run exactly 100 operations per case in a single batch.
+This mode reports the mean per operation and is intended for whole-process measurements.
+Without that flag the runner uses warmed batches as described above.

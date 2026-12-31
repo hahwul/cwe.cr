@@ -3,6 +3,17 @@ require "digest/crc32"
 
 # Measure the operation only. Keep the result live and verify it outside the loop.
 private def measure(&)
+  # A fixed amount of work lets external tools compare CPU time and peak RSS.
+  if ARGV.includes?("--fixed")
+    before = GC.stats.total_bytes
+    start = Time.instant
+    value = yield
+    99.times { value = yield }
+    elapsed = (Time.instant - start).total_nanoseconds
+    allocated = GC.stats.total_bytes - before
+    return {Digest::CRC32.checksum(value.to_s), elapsed / 100, allocated / 100}
+  end
+
   value = yield
   count = 1
   loop do
@@ -25,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"names", "short", "extended", "nuance", "aliases"})
+    return run_extended_case(op, fixture, size)
+  end
+
   nodes = Array.new(size) do |i|
     edges = [] of CWE::Related
     if i > 0
@@ -45,6 +60,28 @@ private def run_case(op, fixture, size)
   when "pillar"      then measure { nodes.sum { |w| catalog.pillar_of(w.id).try(&.id) || 0 } }
   when "parents"     then measure { nodes.sum { |w| catalog.parents_of(w.id).size } }
   else                    raise "Unknown operation"
+  end
+end
+
+private def run_extended_case(op, fixture, size)
+  nodes = Array.new(size) do |i|
+    text = case fixture
+           when "front"   then "Example with several additional words #{i}"
+           when "tail"    then "A long description for entry #{i} with an EXAMPLE"
+           when "absent"  then "Description for an unrelated item #{i}"
+           when "sparse"  then i % 10 == 0 ? "eXaMpLe #{i}" : "Other #{i}"
+           when "unicode" then "Élément #{i} Example"
+           else                raise "Unknown text"
+           end
+    name = op == "names" ? text : "Node #{i}"
+    aliases = op == "aliases" ? [CWE::AlternateTerm.new("Alias", text)] : [] of CWE::AlternateTerm
+    CWE::Weakness.new(i + 1, name, description: op == "short" ? text : nil, extended_description: op == "extended" ? text : nil, technical_nuance: op == "nuance" ? text : nil, alternate_terms: aliases)
+  end
+  catalog = CWE::Catalog.new("1", "today", nodes)
+  if op == "names"
+    measure { catalog.search_by_name(" EXample ").map(&.id) }
+  else
+    measure { catalog.search(" EXample ").map(&.id) }
   end
 end
 
