@@ -79,7 +79,7 @@ module CWE
       # disagreeing: `size`/`all`/`each` and `find` always see the same set,
       # and the children index below is built only from reachable entries.
       # On a duplicate the last occurrence wins unless rejection was requested.
-      @by_id = {} of Int32 => Weakness
+      @by_id = Hash(Int32, Weakness).new(initial_capacity: weaknesses.size)
       weaknesses.each do |w|
         id = w.id
         if reject_duplicates && @by_id.has_key?(id)
@@ -89,7 +89,7 @@ module CWE
       end
       @sorted = @by_id.values.sort!
 
-      @categories_by_id = {} of Int32 => Category
+      @categories_by_id = Hash(Int32, Category).new(initial_capacity: categories.size)
       categories.each do |c|
         id = c.id
         if reject_duplicates && @categories_by_id.has_key?(id)
@@ -99,7 +99,7 @@ module CWE
       end
       @sorted_categories = @categories_by_id.values.sort!
 
-      @views_by_id = {} of Int32 => View
+      @views_by_id = Hash(Int32, View).new(initial_capacity: views.size)
       views.each do |v|
         id = v.id
         if reject_duplicates && @views_by_id.has_key?(id)
@@ -991,6 +991,12 @@ module CWE
           parents << parent
         end
       end
+      # Most entries have one parent or the same parent in two views.
+      return parents if parents.size < 2
+      if parents.size == 2
+        parents.pop if parents[0].id == parents[1].id
+        return parents
+      end
       parents.uniq!(&.id)
     end
 
@@ -1047,13 +1053,17 @@ module CWE
       return result if max_depth <= 0
 
       seen = Set(Int32).new
-      (yield id).try &.each { |w| result << w if seen.add?(w.id) }
+      visit = ->(w : Weakness) do
+        result << w if seen.add?(w.id)
+        nil
+      end
+      yield id, visit
       cursor = 0
       depth = 1
       while cursor < result.size && depth < max_depth
         limit = result.size
         while cursor < limit
-          (yield result[cursor].id).try &.each { |w| result << w if seen.add?(w.id) }
+          yield result[cursor].id, visit
           cursor += 1
         end
         depth += 1
@@ -1065,7 +1075,15 @@ module CWE
     # `max_depth` guards against pathological catalogs; the real CWE has
     # chains of length 3-4. `view_id` filters edges to a single CWE view.
     def ancestors_of(id : Int, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
-      breadth_first(id, max_depth) { |current| parents_of(current, view_id) }
+      vid = narrow_id(view_id) if view_id
+      return [] of Weakness if view_id && !vid
+      breadth_first(id, max_depth) do |current, visit|
+        next unless node = find(current)
+        each_parent_relation(node) do |relation|
+          next if vid && relation.view_id != vid
+          find(relation.cwe_id).try { |parent| visit.call(parent) }
+        end
+      end
     end
 
     def ancestors_of(id : String, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
@@ -1075,11 +1093,13 @@ module CWE
 
     # All descendants (transitive closure of children), nearest first.
     def descendants_of(id : Int, view_id : Int? = nil, max_depth : Int = 32) : Array(Weakness)
-      if view_id
-        breadth_first(id, max_depth) { |current| children_of(current, view_id) }
-      else
-        target = narrow_id(id) || return [] of Weakness
-        breadth_first(target, max_depth) { |current| child_bucket(current) }
+      target = narrow_id(id) || return [] of Weakness
+      vid = narrow_id(view_id) if view_id
+      return [] of Weakness if view_id && !vid
+      breadth_first(target, max_depth) do |current, visit|
+        child_bucket(current).try &.each do |child|
+          visit.call(child) unless vid && !parent_in_view?(child, current, vid)
+        end
       end
     end
 
@@ -1132,12 +1152,11 @@ module CWE
     # `ChildOf` edges of `w`, most authoritative first. Ties keep the order the
     # catalog declared them in, so the walk is deterministic.
     private def each_ranked_parent(w : Weakness, & : Related ->) : Nil
-      relations = parent_relations_for(w)
       # Visit priority groups lazily so a successful branch can stop the
       # walk without building partitions or a combined ranking array.
       {true, false}.each do |research|
         {true, false}.each do |primary|
-          relations.each do |relation|
+          each_parent_relation(w) do |relation|
             next unless (relation.view_id == RESEARCH_VIEW_ID) == research
             yield relation if relation.primary? == primary
           end
@@ -1148,14 +1167,6 @@ module CWE
     private def each_parent_relation(w : Weakness, & : Related ->) : Nil
       w.each_related_with("ChildOf") { |r| yield r }
       @inverse_parents[w.id]?.try &.each { |r| yield r }
-    end
-
-    private def parent_relations_for(w : Weakness) : Array(Related)
-      relations = w.parent_relations
-      if inverse = @inverse_parents[w.id]?
-        relations.concat(inverse)
-      end
-      relations
     end
 
     def pillar_of(id : String) : Weakness?
