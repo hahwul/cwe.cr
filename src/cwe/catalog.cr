@@ -1123,10 +1123,30 @@ module CWE
     def pillar_of(id : Int) : Weakness?
       w = find(id) || return
       return w if w.abstraction == Abstraction::Pillar
+      # With one distinct parent per step, both traversal orders agree.
+      # A branch or depth limit falls back to the cycle-aware ranked walk
+      # from the original entry, preserving its priority and depth budget.
+      current = w
+      32.times do
+        parent_id = nil
+        each_parent_relation(current) do |edge|
+          return ranked_pillar(w) if parent_id && parent_id != edge.cwe_id
+          parent_id = edge.cwe_id
+        end
+        parent = parent_id.try { |target| find(target) }
+        return current.id == w.id ? nil : current unless parent
+        return parent if parent.abstraction == Abstraction::Pillar
+        return ranked_pillar(w) if parent.id == w.id || parent.id == current.id
+        current = parent
+      end
+      ranked_pillar(w)
+    end
+
+    private def ranked_pillar(w : Weakness) : Weakness?
       # `reject` matters only for a cyclic document, where the walk can come
       # back around to the entry itself — which is not one of its ancestors.
       pillar_from(w, {w.id => 0}, 1) ||
-        ancestors_of(id).reject! { |a| a.id == w.id }.last?
+        ancestors_of(w.id).reject! { |a| a.id == w.id }.last?
     end
 
     # Depth-first search for the nearest `Pillar` in parent priority
