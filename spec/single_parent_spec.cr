@@ -21,3 +21,14 @@ describe CWE::Catalog do
     catalog.pillar_of(36).should be_nil
   end
 end
+
+describe CWE::Catalog do
+  it "uses the last distinct ancestor when a chain enters a cycle" do
+    nodes = [2, 3, 4, 2].map_with_index do |parent, i|
+      CWE::Weakness.new(i + 1, "node", related_weaknesses: [CWE::Related.new("ChildOf", parent, 1000)])
+    end
+    catalog = CWE::Catalog.new("v", "today", nodes)
+    catalog.pillar_of(1).try(&.id).should eq(4)
+    catalog.pillar_of(2).try(&.id).should eq(4)
+  end
+end

@@ -1124,10 +1124,12 @@ module CWE
       w = find(id) || return
       return w if w.abstraction == Abstraction::Pillar
       # With one distinct parent per step, both traversal orders agree.
-      # A branch or depth limit falls back to the cycle-aware ranked walk
-      # from the original entry, preserving its priority and depth budget.
+      # A branch falls back to the ranked walk from the original entry.
+      # Save the bounded path so a long chain does not need a second walk.
+      path = StaticArray(Int32, 32).new(0)
       current = w
-      32.times do
+      path.size.times do |depth|
+        path[depth] = current.id
         parent_id = nil
         each_parent_relation(current) do |edge|
           return ranked_pillar(w) if parent_id && parent_id != edge.cwe_id
@@ -1139,7 +1141,9 @@ module CWE
         return ranked_pillar(w) if parent.id == w.id || parent.id == current.id
         current = parent
       end
-      ranked_pillar(w)
+      # A repeated final ID implies a cycle. Otherwise the last visited
+      # parent is exactly the depth-limited ancestor fallback.
+      path.includes?(current.id) ? ranked_pillar(w) : current
     end
 
     private def ranked_pillar(w : Weakness) : Weakness?
