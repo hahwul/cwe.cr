@@ -1190,23 +1190,47 @@ module CWE
     def search_by_name(query : String) : Array(Weakness)
       q = query.downcase.strip
       return [] of Weakness if q.empty?
-      @sorted.select(&.name.downcase.includes?(q))
+      @sorted.select { |w| includes_folded?(w.name, q) }
+    end
+
+    # The query is already lowercased. Scan short ASCII patterns in
+    # place, keeping Unicode folding and long substring searches in String.
+    private def includes_folded?(text : String, query : String) : Bool
+      return true if query.empty?
+      unless query.bytesize <= 32 && text.ascii_only?
+        return text.downcase.includes?(query)
+      end
+
+      first = query.byte_at(0)
+      limit = text.bytesize - query.bytesize
+      start = 0
+      while start <= limit
+        if text.byte_at(start).chr.downcase(:ascii).ord == first
+          offset = 1
+          while offset < query.bytesize && text.byte_at(start + offset).chr.downcase(:ascii).ord == query.byte_at(offset)
+            offset += 1
+          end
+          return true if offset == query.bytesize
+        end
+        start += 1
+      end
+      false
     end
 
     private def matches?(w : Weakness, q : String) : Bool
-      return true if w.name.downcase.includes?(q)
+      return true if includes_folded?(w.name, q)
       if d = w.description
-        return true if d.downcase.includes?(q)
+        return true if includes_folded?(d, q)
       end
       if d = w.extended_description
-        return true if d.downcase.includes?(q)
+        return true if includes_folded?(d, q)
       end
       if d = w.technical_nuance
-        return true if d.downcase.includes?(q)
+        return true if includes_folded?(d, q)
       end
       w.alternate_terms.any? do |t|
-        t.term.downcase.includes?(q) ||
-          (t.description.try(&.downcase.includes?(q)) || false)
+        includes_folded?(t.term, q) ||
+          (t.description.try { |d| includes_folded?(d, q) } || false)
       end
     end
   end
