@@ -36,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"depth-1", "depth-2", "depth-4", "depth-8", "depth-16"})
+    return run_batch_case(op, fixture, size)
+  end
+
   if op.in?({"names", "short", "extended", "nuance", "aliases"})
     return run_extended_case(op, fixture, size)
   end
@@ -82,6 +86,36 @@ private def run_extended_case(op, fixture, size)
     measure { catalog.search_by_name(" EXample ").map(&.id) }
   else
     measure { catalog.search(" EXample ").map(&.id) }
+  end
+end
+
+private def run_batch_case(op, fixture, size)
+  depth = op.lchop("depth-").to_i
+  nodes = Array.new(size + depth) do |i|
+    edges = [] of CWE::Related
+    if i > 0
+      parent = Math.min(i, depth)
+      if fixture != "inverse"
+        edges << CWE::Related.new("ChildOf", parent, 1000)
+        edges << CWE::Related.new("ChildOf", parent, 1003) if fixture == "two-views"
+      end
+    end
+    if fixture == "inverse"
+      if i + 1 < depth
+        edges << CWE::Related.new("ParentOf", i + 2, 1000)
+      elsif i + 1 == depth
+        size.times { |k| edges << CWE::Related.new("ParentOf", depth + k + 1, 1000) }
+      end
+    end
+    level = i.zero? && fixture != "no-pillar" ? CWE::Abstraction::Pillar : CWE::Abstraction::Base
+    CWE::Weakness.new(i + 1, "Record #{i}", level, related_weaknesses: edges)
+  end
+  catalog = CWE::Catalog.new("1", "today", nodes)
+  if fixture == "string-id"
+    labels = Array.new(size) { |i| "CWE-#{i + depth + 1}" }
+    measure { labels.map { |id| catalog.pillar_of(id).try(&.id) } }
+  else
+    measure { Array.new(size) { |i| catalog.pillar_of(i + depth + 1).try(&.id) } }
   end
 end
 

@@ -25,3 +25,5 @@ Text search cases use synthetic catalogs with matches in one field at a time. Sc
 Use `--fixed` to run exactly 100 operations per case in a single batch.
 This mode reports the mean per operation and is intended for whole-process measurements.
 Without that flag the runner uses warmed batches as described above.
+
+Pillar lookup cases vary chain depth and the number of leaf queries. They cover repeated parents across views, inferred edges, string IDs and a missing pillar. Checksums cover the ordered result IDs.
